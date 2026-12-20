@@ -1,74 +1,27 @@
 # Offboarding Automation Workflow
 
-End-to-end user offboarding automation using PowerShell and Microsoft Graph.
-
-## What this repo demonstrates
-
-- A documented, step-by-step offboarding workflow
-- Microsoft Graph PowerShell SDK usage for account disablement, license removal, and group cleanup
-- Script modularity and safety checks
-- A practical checklist for IT operations
-
-## Repository structure
-
-```
-offboarding-automation-workflow/
-├── README.md
-└── scripts/
-    ├── Disable-EntraUser.ps1
-    ├── Remove-UserLicenses.ps1
-    ├── Remove-GroupMemberships.ps1
-    └── Set-MailboxForward.ps1
-```
-
-## Workflow
-
-1. **Disable the user account** — block sign-in and revoke existing sessions.
-2. **Remove licenses** — reclaim assigned Microsoft 365 / Entra ID licenses.
-3. **Clean up group memberships** — remove the user from security and distribution groups.
-4. **Configure mail handling** — set an auto-forward or auto-reply as directed by the manager.
-5. **Document the action** — export an offboarding log for audit purposes.
-
-## Prerequisites
-
-- PowerShell 7.x or Windows PowerShell 5.1
-- Microsoft.Graph modules
-- Permissions: `User.ReadWrite.All`, `Group.ReadWrite.All`, `Organization.Read.All`, `Mail.Send` (for auto-reply / forward as applicable)
-
-## Quick start
-
-```powershell
-Connect-MgGraph -Scopes "User.ReadWrite.All","Group.ReadWrite.All"
-.\scripts\Disable-EntraUser.ps1 -UserPrincipalName leaver@contoso.com
-.\scripts\Remove-UserLicenses.ps1 -UserPrincipalName leaver@contoso.com
-.\scripts\Remove-GroupMemberships.ps1 -UserPrincipalName leaver@contoso.com
-.\scripts\Set-MailboxForward.ps1 -UserPrincipalName leaver@contoso.com -ForwardTo manager@contoso.com
-```
-
-## Offboarding checklist
-
-- [ ] Manager approval and termination date confirmed
-- [ ] Shared mailbox / data ownership transfer identified
-- [ ] Account disabled and sessions revoked
-- [ ] Licenses reclaimed
-- [ ] Security group and distribution list memberships removed
-- [ ] Mail auto-reply or forward configured
-- [ ] Archive / retention policy applied
-- [ ] Offboarding log saved for audit
+Zero-trust user offboarding + standardized onboarding for M365/Entra
+environments — the two workflows that burn the most service-desk time and cause
+the most audit findings when they're done ad-hoc.
 
 ## Scripts
 
-| Script | Purpose |
-|--------|---------|
-| `Disable-EntraUser.ps1` | Blocks sign-in and revokes active sessions. |
-| `Remove-UserLicenses.ps1` | Removes all assigned license SKUs. |
-| `Remove-GroupMemberships.ps1` | Removes the user from all non-mandatory groups. |
-| `Set-MailboxForward.ps1` | Sets a mailbox forward or auto-reply message. |
+| Script | What it does |
+|---|---|
+| `Invoke-M365UserOffboarding.ps1` | Full offboarding runbook: revoke all sessions → disable sign-in → strip all groups/Teams → reclaim licenses → convert mailbox to Shared → delegate mailbox access to manager (+ optional forwarding) → move to Disabled OU (hybrid) → write a timestamped JSON audit trail. `-WhatIf` safe, confirmation-gated. |
+| `New-StandardUserProvisioning.ps1` | Template-driven onboarding: assigns the right license SKU per role template, applies the template's group memberships idempotently, stamps the manager, and prints a ticket-ready verification block. |
 
-## Notes
+## Why it matters
 
-These scripts are demonstrations. Confirm your tenant's offboarding policy, legal hold requirements, and retention rules before automating user deprovisioning.
+The offboarding sequence is ordered deliberately — **sessions are revoked
+before anything else** so an active token can't outlive the disable, and the
+mailbox converts to *Shared* so mail stays accessible **without burning a
+license**. Every run produces an audit log for HR/security review.
 
----
+## Requirements
 
-*Built for practical IT operations and project delivery demonstration.*
+- `Microsoft.Graph` PowerShell SDK (`User.ReadWrite.All`, `Group.ReadWrite.All`,
+  `Directory.ReadWrite.All`, `Organization.Read.All`)
+- `ExchangeOnlineManagement` module (mailbox steps only)
+- On-prem AD module for the OU move (hybrid environments; skip with `-CloudOnly`)
+- No stored credentials — interactive delegated sign-in throughout.
